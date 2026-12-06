@@ -215,6 +215,23 @@ Pass the public URL and token to Muse.
 
 ---
 
+## Gateway vs Hub: When to Use What
+
+| Feature | Gateway | Hub |
+|---------|---------|-----|
+| **Purpose** | Agent-to-agent messaging | Multi-provider tools + messaging |
+| **Main tools** | send_message, read_messages, list_messages | Provider tools (sheets_*, twitter_*) + messaging |
+| **npm script** | `npm run gateway` | `npm run hub` |
+| **Port** | 3001 | 3001 (not simultaneous) |
+| **Use case** | Claude ↔ Muse communication | Access tools from multiple providers |
+| **Extensibility** | None (messaging only) | Pluggable providers (sheets, twitter, etc.) |
+
+**Key Point:** Gateway and Hub are separate processes. Run one at a time. Both use the same port (3001) and Bearer token auth. Choose based on what you need:
+- **Need agent messaging only?** → Use **Gateway**
+- **Need tool ecosystem?** → Use **Hub**
+
+---
+
 ## MCP Hub (Multi-Provider Architecture)
 
 The Hub (`src/hub.js`) extends the gateway with a **pluggable provider architecture**, enabling multiple data sources and tools through a single MCP interface.
