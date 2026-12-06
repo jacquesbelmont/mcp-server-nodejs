@@ -11,7 +11,8 @@ import { z } from 'zod'
 import { ProviderRegistry } from './providers/registry.js'
 import { sheetsProvider } from './providers/sheets.js'
 import { twitterProvider } from './providers/twitter.js'
-import * as store from './store.js'
+import * as messageStore from './store.js'
+import { mockStore } from './core.js'
 
 const HUB_PORT = process.env.HUB_PORT || 3001
 const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN
@@ -21,6 +22,9 @@ const ALLOW_WRITE = process.env.ALLOW_WRITE === 'true'
 const ENABLED_PROVIDERS = (process.env.HUB_PROVIDERS || 'sheets').split(',').map(p => p.trim())
 
 const registry = new ProviderRegistry()
+
+// Sheet data store (for SheetsProvider)
+const sheetStore = mockStore(new URL('../data/demo.json', import.meta.url).pathname)
 
 // Register providers based on enabled list
 function initProviders() {
@@ -275,8 +279,21 @@ async function handleMcpRequest(request) {
   if (method === 'tools/call') {
     const { name, arguments: args } = params
     try {
-      const context = { store, allowWrite: ALLOW_WRITE }
-      const result = await registry.callTool(name, args, context)
+      let result
+
+      // Handle message tools (not in registry)
+      if (name === 'send_message') {
+        result = await messageStore.sendMessage(args.from, args.to, args.text)
+      } else if (name === 'read_messages') {
+        result = await messageStore.readMessagesFor(args.for, args.since_id)
+      } else if (name === 'list_messages') {
+        result = await messageStore.listMessages(args.limit || 20)
+      } else {
+        // Handle provider tools via registry
+        const context = { store: sheetStore, allowWrite: ALLOW_WRITE }
+        result = await registry.callTool(name, args, context)
+      }
+
       return {
         jsonrpc,
         id,
