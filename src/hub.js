@@ -222,11 +222,52 @@ async function handleMcpRequest(request) {
 
   // tools/list
   if (method === 'tools/list') {
-    const tools = registry.getAllTools()
+    const providerTools = registry.getAllTools()
+
+    // Include message tools + provider tools
+    const allTools = [
+      {
+        name: 'send_message',
+        description: 'Send a message between agents',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            from: { type: 'string', enum: ['muse', 'claude'] },
+            to: { type: 'string', enum: ['muse', 'claude'] },
+            text: { type: 'string', minLength: 1, maxLength: 4000 }
+          },
+          required: ['from', 'to', 'text']
+        }
+      },
+      {
+        name: 'read_messages',
+        description: 'Read unread messages addressed to an agent and mark as read',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            for: { type: 'string', enum: ['muse', 'claude'] },
+            since_id: { type: 'string' }
+          },
+          required: ['for']
+        }
+      },
+      {
+        name: 'list_messages',
+        description: 'List recent messages without marking as read',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            limit: { type: 'number', minimum: 1, maximum: 100 }
+          }
+        }
+      },
+      ...providerTools
+    ]
+
     return {
       jsonrpc,
       id,
-      result: { tools }
+      result: { tools: allTools }
     }
   }
 
