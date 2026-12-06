@@ -1,0 +1,81 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { dirname } from 'node:path'
+
+const MESSAGES_FILE = new URL('../data/messages.json', import.meta.url).pathname
+
+async function ensureFile() {
+  try {
+    await readFile(MESSAGES_FILE, 'utf8')
+  } catch {
+    await mkdir(dirname(MESSAGES_FILE), { recursive: true })
+    await writeFile(MESSAGES_FILE, JSON.stringify([]))
+  }
+}
+
+async function readMessages() {
+  await ensureFile()
+  const content = await readFile(MESSAGES_FILE, 'utf8')
+  return JSON.parse(content)
+}
+
+async function writeMessages(messages) {
+  await ensureFile()
+  const tempFile = `${MESSAGES_FILE}.tmp`
+  await writeFile(tempFile, JSON.stringify(messages, null, 2))
+  await writeFile(MESSAGES_FILE, JSON.stringify(messages, null, 2))
+}
+
+export async function sendMessage(from, to, text) {
+  if (from === to) throw new Error('from and to must be different')
+  if (typeof text !== 'string' || text.length < 1 || text.length > 4000) {
+    throw new Error('text must be 1-4000 characters')
+  }
+
+  const message = {
+    id: randomUUID(),
+    timestamp: new Date().toISOString(),
+    from,
+    to,
+    text,
+    read: false
+  }
+
+  const messages = await readMessages()
+  messages.push(message)
+  await writeMessages(messages)
+
+  return { id: message.id, timestamp: message.timestamp }
+}
+
+export async function readMessagesFor(agent, sinceId = null) {
+  const messages = await readMessages()
+
+  let unread = messages.filter(m => m.to === agent && !m.read)
+
+  if (sinceId) {
+    const sinceIndex = messages.findIndex(m => m.id === sinceId)
+    if (sinceIndex >= 0) {
+      unread = unread.filter(m => messages.indexOf(m) > sinceIndex)
+    }
+  }
+
+  unread.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+
+  for (const msg of unread) {
+    msg.read = true
+  }
+
+  await writeMessages(messages)
+
+  return unread
+}
+
+export async function listMessages(limit = 20) {
+  if (typeof limit !== 'number' || limit < 1 || limit > 100) {
+    throw new Error('limit must be 1-100')
+  }
+
+  const messages = await readMessages()
+  return messages.slice(-limit).reverse()
+}

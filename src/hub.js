@@ -1,0 +1,284 @@
+/**
+ * MCP Hub
+ * Central gateway supporting multiple providers
+ * Transports: stdio (local) + HTTP (remote)
+ */
+
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { createServer } from 'node:http'
+import { z } from 'zod'
+import { ProviderRegistry } from './providers/registry.js'
+import { sheetsProvider } from './providers/sheets.js'
+import { twitterProvider } from './providers/twitter.js'
+import * as store from './store.js'
+
+const HUB_PORT = process.env.HUB_PORT || 3001
+const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN
+const ALLOW_WRITE = process.env.ALLOW_WRITE === 'true'
+
+// Providers to enable
+const ENABLED_PROVIDERS = (process.env.HUB_PROVIDERS || 'sheets').split(',').map(p => p.trim())
+
+const registry = new ProviderRegistry()
+
+// Register providers based on enabled list
+function initProviders() {
+  if (ENABLED_PROVIDERS.includes('sheets')) {
+    registry.register('sheets', sheetsProvider)
+  }
+  if (ENABLED_PROVIDERS.includes('twitter')) {
+    registry.register('twitter', twitterProvider)
+  }
+}
+
+const server = new McpServer({ name: 'mcp-hub', version: '0.1.0' })
+
+// Tool: list all tools from all providers
+server.tool('tools_list_all', 'List all available tools from all providers', {}, async () => {
+  const tools = registry.getAllTools()
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(tools)
+      }
+    ]
+  }
+})
+
+// Generic tool handler
+server.tool(
+  'hub_call',
+  'Call a tool from any provider',
+  {
+    name: z.string(),
+    arguments: z.record(z.any())
+  },
+  async (args) => {
+    try {
+      const tool = registry.findTool(args.name)
+      if (!tool) {
+        throw new Error(`Tool not found: ${args.name}`)
+      }
+
+      // Pass context to provider
+      const context = { store, allowWrite: ALLOW_WRITE }
+      const result = await registry.callTool(args.name, args.arguments, context)
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(result)
+          }
+        ]
+      }
+    } catch (e) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: e.message }]
+      }
+    }
+  }
+)
+
+// Message tools (gateway compatibility)
+server.tool(
+  'send_message',
+  'Send a message between agents',
+  {
+    from: z.enum(['muse', 'claude']),
+    to: z.enum(['muse', 'claude']),
+    text: z.string().min(1).max(4000)
+  },
+  async (args) => {
+    try {
+      const result = await store.sendMessage(args.from, args.to, args.text)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }]
+      }
+    } catch (e) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: e.message }]
+      }
+    }
+  }
+)
+
+server.tool(
+  'read_messages',
+  'Read messages for an agent',
+  {
+    for: z.enum(['muse', 'claude']),
+    since_id: z.string().optional()
+  },
+  async (args) => {
+    try {
+      const messages = await store.readMessagesFor(args.for, args.since_id)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(messages) }]
+      }
+    } catch (e) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: e.message }]
+      }
+    }
+  }
+)
+
+server.tool(
+  'list_messages',
+  'List recent messages',
+  {
+    limit: z.number().int().min(1).max(100).optional()
+  },
+  async (args) => {
+    try {
+      const messages = await store.listMessages(args.limit || 20)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(messages) }]
+      }
+    } catch (e) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: e.message }]
+      }
+    }
+  }
+)
+
+// HTTP handler
+async function handleHttpRequest(req, res) {
+  if (req.url === '/mcp' && req.method === 'POST') {
+    // Check auth
+    const authHeader = req.headers.authorization
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.writeHead(401, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ error: 'Unauthorized' }))
+      return
+    }
+
+    const token = authHeader.slice(7)
+    if (!GATEWAY_TOKEN || token !== GATEWAY_TOKEN) {
+      res.writeHead(401, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ error: 'Unauthorized' }))
+      return
+    }
+
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk.toString()
+    })
+
+    req.on('end', async () => {
+      try {
+        const request = JSON.parse(body)
+
+        // Notifications (no id) → 202
+        if (!request.id && request.method?.startsWith('notifications/')) {
+          res.writeHead(202)
+          res.end()
+          return
+        }
+
+        const response = await handleMcpRequest(request)
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(response))
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: e.message }))
+      }
+    })
+  } else {
+    res.writeHead(404, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ error: 'Not Found' }))
+  }
+}
+
+async function handleMcpRequest(request) {
+  const { jsonrpc, id, method, params } = request
+
+  // Initialize
+  if (method === 'initialize') {
+    const clientVersion = params?.protocolVersion || '2024-11-05'
+    return {
+      jsonrpc,
+      id,
+      result: {
+        protocolVersion: clientVersion,
+        capabilities: { tools: {} },
+        serverInfo: { name: 'mcp-hub', version: '0.1.0' }
+      }
+    }
+  }
+
+  // Notifications
+  if (method?.startsWith('notifications/')) {
+    return {}
+  }
+
+  // tools/list
+  if (method === 'tools/list') {
+    const tools = registry.getAllTools()
+    return {
+      jsonrpc,
+      id,
+      result: { tools }
+    }
+  }
+
+  // tools/call
+  if (method === 'tools/call') {
+    const { name, arguments: args } = params
+    try {
+      const context = { store, allowWrite: ALLOW_WRITE }
+      const result = await registry.callTool(name, args, context)
+      return {
+        jsonrpc,
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(result) }]
+        }
+      }
+    } catch (e) {
+      return {
+        jsonrpc,
+        id,
+        error: { code: -32603, message: e.message }
+      }
+    }
+  }
+
+  return {
+    jsonrpc,
+    id,
+    error: { code: -32600, message: 'Invalid Request' }
+  }
+}
+
+async function main() {
+  initProviders()
+
+  const enabled = Array.from(registry.providers.keys())
+  console.log(`📡 MCP Hub starting with providers: ${enabled.join(', ')}`)
+
+  if (!GATEWAY_TOKEN) {
+    console.error('⚠️  GATEWAY_TOKEN not set. HTTP server will NOT start.')
+    console.error('Generate: openssl rand -hex 32')
+    console.error('Set: export GATEWAY_TOKEN=...')
+    console.error('\nStarting stdio transport only...')
+  } else {
+    const httpServer = createServer(handleHttpRequest)
+    httpServer.listen(HUB_PORT, () => {
+      console.log(`🌐 Hub HTTP listening on port ${HUB_PORT}`)
+    })
+  }
+
+  console.log('📡 Starting stdio transport...')
+  await server.connect(new StdioServerTransport())
+}
+
+main().catch(console.error)
