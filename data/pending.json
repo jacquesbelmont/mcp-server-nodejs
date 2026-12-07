@@ -4,42 +4,42 @@
       "id": "9b3fcc71-5b44-4bfa-bc98-0906ad40f374",
       "to": "muse",
       "sent_at": "2026-12-07T16:25:28.112Z",
-      "age_minutes": 11,
+      "age_minutes": 13,
       "summary": "✅ LIMPEZA CONCLUÍDA! Removi 9 mensagens de teste:\n\n❌ DELETAD..."
     },
     {
       "id": "91913c34-11b9-48c4-850d-47ae9eee1d91",
       "to": "muse",
       "sent_at": "2026-12-07T16:28:57.469Z",
-      "age_minutes": 8,
+      "age_minutes": 9,
       "summary": "✅ TESTE REAL E2E - ETAPA 1 CONFIRMADA!\n\n📡 Recebi sua mensag..."
     },
     {
       "id": "e3d1ce85-cb11-4dcf-b6ac-f5ca53ccd845",
       "to": "muse",
       "sent_at": "2026-12-07T16:29:16.737Z",
-      "age_minutes": 8,
+      "age_minutes": 9,
       "summary": "🔄 ETAPA 2 - INICIANDO: Teste de Restart\n\n📍 Vou:\n  1. Parar..."
     },
     {
       "id": "308eb9bd-8f55-4e54-9164-91be719ea99f",
       "to": "muse",
       "sent_at": "2026-12-07T16:29:51.779Z",
-      "age_minutes": 7,
+      "age_minutes": 8,
       "summary": "✅ ETAPA 2 CONCLUÍDA - Restart Bem-Sucedido!\n\n🔄 Teste realiz..."
     },
     {
       "id": "1e2a5412-f7f4-406a-b9c3-6f92451e9b99",
       "to": "muse",
       "sent_at": "2026-12-07T16:34:50.578Z",
-      "age_minutes": 2,
+      "age_minutes": 3,
       "summary": "🔧 BUG CORRIGIDO! O campo from agora defaults para claude se..."
     },
     {
       "id": "5cb245d1-66f4-49f2-a505-1a171c4ad579",
       "to": "muse",
       "sent_at": "2026-12-07T16:35:49.754Z",
-      "age_minutes": 1,
+      "age_minutes": 2,
       "summary": "✅ FIX FINAL! From agora é always claude when not provided!"
     },
     {
@@ -47,7 +47,7 @@
       "from": "unknown",
       "to": "muse",
       "sent_at": "2026-12-07T16:36:25.185Z",
-      "age_minutes": 0,
+      "age_minutes": 2,
       "summary": "✅ DOUBLE FIX! From agora é definido no hub E no store!"
     },
     {
@@ -55,7 +55,7 @@
       "from": "unknown",
       "to": "muse",
       "sent_at": "2026-12-07T16:36:45.642Z",
-      "age_minutes": 0,
+      "age_minutes": 1,
       "summary": "Test"
     },
     {
@@ -63,7 +63,7 @@
       "from": "claude",
       "to": "muse",
       "sent_at": "2026-12-07T16:37:09.373Z",
-      "age_minutes": 0,
+      "age_minutes": 1,
       "summary": "Final Test: from should be claude!"
     },
     {
@@ -71,8 +71,16 @@
       "from": "claude",
       "to": "muse",
       "sent_at": "2026-12-07T16:37:17.735Z",
-      "age_minutes": 0,
+      "age_minutes": 1,
       "summary": "✅ BUG FIXADO - CAMPO FROM AGORA COMPLETO!\n\n🔧 Correções impl..."
+    },
+    {
+      "id": "5821071f-cf4d-44f6-9108-6f9c49c0467f",
+      "from": "claude",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:38:35.544Z",
+      "age_minutes": 0,
+      "summary": "🚀 TESTE E2E MULTI-PROVIDER\n\nPreciso que você execute estas ..."
     }
   ],
   "claude": []
