@@ -94,7 +94,8 @@ server.tool(
   {
     from: z.enum(['muse', 'claude']),
     to: z.enum(['muse', 'claude']),
-    text: z.string().min(1).max(4000)
+    text: z.string().min(1).max(4000),
+    reply_to: z.string().uuid().optional()
   },
   async (args) => {
     try {
@@ -144,6 +145,27 @@ server.tool(
       const messages = await store.listMessages(args.limit || 20)
       return {
         content: [{ type: 'text', text: JSON.stringify(messages) }]
+      }
+    } catch (e) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: e.message }]
+      }
+    }
+  }
+)
+
+server.tool(
+  'list_pending',
+  'List pending messages (no reply yet)',
+  {
+    for: z.enum(['muse', 'claude'])
+  },
+  async (args) => {
+    try {
+      const pending = await store.listPending(args.for)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(pending) }]
       }
     } catch (e) {
       return {
@@ -265,6 +287,17 @@ async function handleMcpRequest(request) {
           }
         }
       },
+      {
+        name: 'list_pending',
+        description: 'List messages without a reply (pending)',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            for: { type: 'string', enum: ['muse', 'claude'] }
+          },
+          required: ['for']
+        }
+      },
       ...providerTools
     ]
 
@@ -283,11 +316,13 @@ async function handleMcpRequest(request) {
 
       // Handle message tools (not in registry)
       if (name === 'send_message') {
-        result = await messageStore.sendMessage(args.from, args.to, args.text)
+        result = await messageStore.sendMessage(args.from, args.to, args.text, args.reply_to)
       } else if (name === 'read_messages') {
         result = await messageStore.readMessagesFor(args.for, args.since_id)
       } else if (name === 'list_messages') {
         result = await messageStore.listMessages(args.limit || 20)
+      } else if (name === 'list_pending') {
+        result = await messageStore.listPending(args.for)
       } else {
         // Handle provider tools via registry
         const context = { store: sheetStore, allowWrite: ALLOW_WRITE }

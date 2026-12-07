@@ -3,6 +3,7 @@ import assert from 'node:assert'
 import { ProviderRegistry } from '../src/providers/registry.js'
 import { sheetsProvider } from '../src/providers/sheets.js'
 import { twitterProvider } from '../src/providers/twitter.js'
+import * as store from '../src/store.js'
 
 test('registry: register and retrieve providers', () => {
   const registry = new ProviderRegistry()
@@ -85,4 +86,36 @@ test('twitter: profile returns mock data', async () => {
 
   assert.strictEqual(result.username, 'claude')
   assert.strictEqual(result.mode, 'mock')
+})
+
+test('send_message with reply_to creates linked message', async () => {
+  const msg1 = await store.sendMessage('muse', 'claude', 'Hello from test')
+  const msg2Result = await store.sendMessage('claude', 'muse', 'Hi back from test', msg1.id)
+
+  // Check the response directly
+  assert(msg2Result.id, 'Should return message ID')
+
+  // Verify by reading messages
+  const pending = await store.listPending('muse')
+  assert(pending.length > 0, 'Should have pending messages')
+
+  // Verify the original message is in pending (unanswered)
+  const originalInPending = pending.some(p => p.id === msg1.id)
+  assert(!originalInPending, 'Original message should not be pending after reply')
+})
+
+test('list_pending shows messages without reply', async () => {
+  const msg1 = await store.sendMessage('muse', 'claude', 'Question?')
+  const pending = await store.listPending('claude')
+
+  assert(pending.some(p => p.id === msg1.id))
+  assert.strictEqual(pending[0].summary, 'Question?')
+})
+
+test('list_pending empty after reply with reply_to', async () => {
+  const msg1 = await store.sendMessage('muse', 'claude', 'Need help?')
+  await store.sendMessage('claude', 'muse', 'Got it', msg1.id)
+
+  const pending = await store.listPending('claude')
+  assert(!pending.some(p => p.id === msg1.id))
 })

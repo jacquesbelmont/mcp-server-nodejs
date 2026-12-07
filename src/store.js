@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 
 const MESSAGES_FILE = new URL('../data/messages.json', import.meta.url).pathname
+const PENDING_FILE = new URL('../data/pending.json', import.meta.url).pathname
 
 async function ensureFile() {
   try {
@@ -26,7 +27,7 @@ async function writeMessages(messages) {
   await writeFile(MESSAGES_FILE, JSON.stringify(messages, null, 2))
 }
 
-export async function sendMessage(from, to, text) {
+export async function sendMessage(from, to, text, replyTo = null) {
   if (from === to) throw new Error('from and to must be different')
   if (typeof text !== 'string' || text.length < 1 || text.length > 4000) {
     throw new Error('text must be 1-4000 characters')
@@ -41,9 +42,16 @@ export async function sendMessage(from, to, text) {
     read: false
   }
 
+  if (replyTo) {
+    message.reply_to = replyTo
+  }
+
   const messages = await readMessages()
   messages.push(message)
   await writeMessages(messages)
+
+  // Atualiza pendências
+  await updatePending(messages)
 
   return { id: message.id, timestamp: message.timestamp }
 }
@@ -78,4 +86,56 @@ export async function listMessages(limit = 20) {
 
   const messages = await readMessages()
   return messages.slice(-limit).reverse()
+}
+
+// Gerenciar pendências
+async function updatePending(messages) {
+  const pending = {}
+  const now = new Date()
+
+  for (const agent of ['muse', 'claude']) {
+    pending[agent] = []
+  }
+
+  // Para cada mensagem que foi enviada
+  for (const msg of messages) {
+    // Se não tem resposta (nenhuma mensagem reply_to dela)
+    const hasReply = messages.some(m => m.reply_to === msg.id)
+
+    if (!hasReply) {
+      const recipient = msg.to
+      const ageMinutes = Math.floor((now - new Date(msg.timestamp)) / 60000)
+
+      pending[recipient].push({
+        id: msg.id,
+        from: msg.from,
+        to: msg.to,
+        sent_at: msg.timestamp,
+        age_minutes: ageMinutes,
+        summary: msg.text.substring(0, 60) + (msg.text.length > 60 ? '...' : '')
+      })
+    }
+  }
+
+  // Escreve pending.json
+  try {
+    await mkdir(dirname(PENDING_FILE), { recursive: true })
+    await writeFile(PENDING_FILE, JSON.stringify(pending, null, 2))
+  } catch {
+    // Falha silenciosamente se não conseguir escrever
+  }
+}
+
+export async function listPending(agent) {
+  if (!['muse', 'claude'].includes(agent)) {
+    throw new Error('agent must be "muse" or "claude"')
+  }
+
+  try {
+    const content = await readFile(PENDING_FILE, 'utf8')
+    const pending = JSON.parse(content)
+    return pending[agent] || []
+  } catch {
+    return []
+  }
 }
