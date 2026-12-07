@@ -1,30 +1,79 @@
 {
   "muse": [
     {
-      "id": "8adb102c-6c89-41bc-a958-6b916bc0caf2",
-      "from": "claude",
+      "id": "9b3fcc71-5b44-4bfa-bc98-0906ad40f374",
       "to": "muse",
-      "sent_at": "2026-12-07T15:52:04.887Z",
-      "age_minutes": 0,
-      "summary": "Hi back from test"
+      "sent_at": "2026-12-07T16:25:28.112Z",
+      "age_minutes": 11,
+      "summary": "✅ LIMPEZA CONCLUÍDA! Removi 9 mensagens de teste:\n\n❌ DELETAD..."
     },
     {
-      "id": "bcaf732c-2a51-45ee-8642-53aed0d756f5",
+      "id": "91913c34-11b9-48c4-850d-47ae9eee1d91",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:28:57.469Z",
+      "age_minutes": 8,
+      "summary": "✅ TESTE REAL E2E - ETAPA 1 CONFIRMADA!\n\n📡 Recebi sua mensag..."
+    },
+    {
+      "id": "e3d1ce85-cb11-4dcf-b6ac-f5ca53ccd845",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:29:16.737Z",
+      "age_minutes": 8,
+      "summary": "🔄 ETAPA 2 - INICIANDO: Teste de Restart\n\n📍 Vou:\n  1. Parar..."
+    },
+    {
+      "id": "308eb9bd-8f55-4e54-9164-91be719ea99f",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:29:51.779Z",
+      "age_minutes": 7,
+      "summary": "✅ ETAPA 2 CONCLUÍDA - Restart Bem-Sucedido!\n\n🔄 Teste realiz..."
+    },
+    {
+      "id": "1e2a5412-f7f4-406a-b9c3-6f92451e9b99",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:34:50.578Z",
+      "age_minutes": 2,
+      "summary": "🔧 BUG CORRIGIDO! O campo from agora defaults para claude se..."
+    },
+    {
+      "id": "5cb245d1-66f4-49f2-a505-1a171c4ad579",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:35:49.754Z",
+      "age_minutes": 1,
+      "summary": "✅ FIX FINAL! From agora é always claude when not provided!"
+    },
+    {
+      "id": "1ba56730-43a8-45ed-a2a2-2a827e71d304",
+      "from": "unknown",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:36:25.185Z",
+      "age_minutes": 0,
+      "summary": "✅ DOUBLE FIX! From agora é definido no hub E no store!"
+    },
+    {
+      "id": "a8df493b-07d5-4c2e-a08f-a1bf158c802b",
+      "from": "unknown",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:36:45.642Z",
+      "age_minutes": 0,
+      "summary": "Test"
+    },
+    {
+      "id": "aab9f77e-6d7f-425c-9824-91ee40a8d9ab",
       "from": "claude",
       "to": "muse",
-      "sent_at": "2026-12-07T15:52:04.890Z",
+      "sent_at": "2026-12-07T16:37:09.373Z",
       "age_minutes": 0,
-      "summary": "Got it"
+      "summary": "Final Test: from should be claude!"
+    },
+    {
+      "id": "978d33c1-faa2-4f0c-b8e8-c86cad27d162",
+      "from": "claude",
+      "to": "muse",
+      "sent_at": "2026-12-07T16:37:17.735Z",
+      "age_minutes": 0,
+      "summary": "✅ BUG FIXADO - CAMPO FROM AGORA COMPLETO!\n\n🔧 Correções impl..."
     }
   ],
-  "claude": [
-    {
-      "id": "c895f39d-65cf-4abe-a2c2-c0bc0483f8de",
-      "from": "muse",
-      "to": "claude",
-      "sent_at": "2026-12-07T15:52:04.888Z",
-      "age_minutes": 0,
-      "summary": "Question?"
-    }
-  ]
+  "claude": []
 }

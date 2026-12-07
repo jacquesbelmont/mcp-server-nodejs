@@ -33,10 +33,13 @@ export async function sendMessage(from, to, text, replyTo = null) {
     throw new Error('text must be 1-4000 characters')
   }
 
+  // Ensure from is always 'muse' or 'claude'
+  const validFrom = from === 'muse' ? 'muse' : 'claude'
+
   const message = {
     id: randomUUID(),
     timestamp: new Date().toISOString(),
-    from,
+    from: validFrom,
     to,
     text,
     read: false

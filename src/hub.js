@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createServer } from 'node:http'
 import { z } from 'zod'
+import { appendFileSync, mkdirSync, existsSync } from 'node:fs'
 import { ProviderRegistry } from './providers/registry.js'
 import { sheetsProvider } from './providers/sheets.js'
 import { twitterProvider } from './providers/twitter.js'
@@ -17,6 +18,17 @@ import { mockStore } from './core.js'
 const HUB_PORT = process.env.HUB_PORT || 3001
 const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN
 const ALLOW_WRITE = process.env.ALLOW_WRITE === 'true'
+
+// Setup logging
+const logsDir = new URL('../logs', import.meta.url).pathname
+const logFile = `${logsDir}/hub.log`
+if (!existsSync(logsDir)) mkdirSync(logsDir, { recursive: true })
+
+function log(msg) {
+  const timestamp = new Date().toISOString()
+  const line = `[${timestamp}] ${msg}`
+  appendFileSync(logFile, line + '\n')
+}
 
 // Providers to enable
 const ENABLED_PROVIDERS = (process.env.HUB_PROVIDERS || 'sheets').split(',').map(p => p.trim())
@@ -92,18 +104,29 @@ server.tool(
   'send_message',
   'Send a message between agents',
   {
-    from: z.enum(['muse', 'claude']),
     to: z.enum(['muse', 'claude']),
     text: z.string().min(1).max(4000),
-    reply_to: z.string().uuid().optional()
+    reply_to: z.string().uuid().optional(),
+    from: z.enum(['muse', 'claude']).optional() // Optional but defaults to 'claude'
   },
   async (args) => {
     try {
-      const result = await store.sendMessage(args.from, args.to, args.text)
+      const from = args.from ?? 'claude' // Default to 'claude' if undefined or null
+
+      log(`DEBUG: args.from=${args.from}, final from=${from}`)
+
+      if (from === args.to) {
+        throw new Error('from and to must be different')
+      }
+
+      log(`📤 send_message: ${from} → ${args.to} (${args.text.substring(0, 50)}...)${args.reply_to ? ` [reply_to: ${args.reply_to}]` : ''}`)
+      const result = await messageStore.sendMessage(from, args.to, args.text, args.reply_to)
+      log(`✅ Message sent: ${result.id}`)
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }]
       }
     } catch (e) {
+      log(`❌ send_message error: ${e.message}`)
       return {
         isError: true,
         content: [{ type: 'text', text: e.message }]
@@ -121,7 +144,7 @@ server.tool(
   },
   async (args) => {
     try {
-      const messages = await store.readMessagesFor(args.for, args.since_id)
+      const messages = await messageStore.readMessagesFor(args.for, args.since_id)
       return {
         content: [{ type: 'text', text: JSON.stringify(messages) }]
       }
@@ -142,7 +165,7 @@ server.tool(
   },
   async (args) => {
     try {
-      const messages = await store.listMessages(args.limit || 20)
+      const messages = await messageStore.listMessages(args.limit || 20)
       return {
         content: [{ type: 'text', text: JSON.stringify(messages) }]
       }
@@ -163,7 +186,7 @@ server.tool(
   },
   async (args) => {
     try {
-      const pending = await store.listPending(args.for)
+      const pending = await messageStore.listPending(args.for)
       return {
         content: [{ type: 'text', text: JSON.stringify(pending) }]
       }
@@ -353,25 +376,32 @@ async function handleMcpRequest(request) {
 }
 
 async function main() {
+  log('🚀 Hub starting...')
   initProviders()
 
   const enabled = Array.from(registry.providers.keys())
-  console.log(`📡 MCP Hub starting with providers: ${enabled.join(', ')}`)
+  const msg = `📡 MCP Hub starting with providers: ${enabled.join(', ')}`
+  console.log(msg)
+  log(msg)
 
   if (!GATEWAY_TOKEN) {
     console.error('⚠️  GATEWAY_TOKEN not set. HTTP server will NOT start.')
-    console.error('Generate: openssl rand -hex 32')
-    console.error('Set: export GATEWAY_TOKEN=...')
-    console.error('\nStarting stdio transport only...')
+    log('⚠️  GATEWAY_TOKEN not set')
   } else {
     const httpServer = createServer(handleHttpRequest)
     httpServer.listen(HUB_PORT, () => {
-      console.log(`🌐 Hub HTTP listening on port ${HUB_PORT}`)
+      const httpMsg = `🌐 Hub HTTP listening on port ${HUB_PORT}`
+      console.log(httpMsg)
+      log(httpMsg)
     })
   }
 
   console.log('📡 Starting stdio transport...')
+  log('📡 Starting stdio transport...')
   await server.connect(new StdioServerTransport())
 }
 
-main().catch(console.error)
+main().catch((err) => {
+  console.error(err)
+  log(`💥 Fatal error: ${err.message}`)
+})
