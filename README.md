@@ -351,6 +351,107 @@ npm run hub
 
 ---
 
+## Use com seu próprio Muse + Claude Code
+
+Cada pessoa baixa este repositório, roda a **própria cópia** do hub e conecta o
+**próprio** assistente (Muse) e o **próprio** ambiente de código (Claude Code).
+Ninguém se conecta ao hub de outra pessoa: o seu `GATEWAY_TOKEN` fica só no seu
+`.env`, e o seu túnel aponta só para o seu Mac.
+
+### Pré-requisitos
+
+- Node.js 20 ou maior (`node --version`)
+- `cloudflared` para a URL pública:
+  - macOS: `brew install cloudflared`
+  - Linux: https://developers.cloudflare.com/cloudflare-one/connections/connect/downloads/
+- Conta gratuita na Cloudflare (só se quiser endereço fixo — veja abaixo)
+
+### Setup em um comando
+
+```bash
+git clone https://github.com/jacquesbelmont/mcp-server-nodejs.git
+cd mcp-server-nodejs
+npm run setup
+```
+
+O setup faz tudo sozinho:
+
+1. Confere Node, npm, curl e `cloudflared`.
+2. Instala as dependências (`npm ci`).
+3. Cria o `.env` a partir do `.env.example` e gera o `GATEWAY_TOKEN` se faltar.
+4. Sobe o hub na porta 3001 (log em `logs/hub.log`).
+5. Sobe o túnel e imprime a URL pública + os comandos de conexão.
+6. **Monitora e reinicia automaticamente** se hub ou túnel caírem.
+
+Para parar tudo: `Ctrl+C` no terminal do setup. Para subir de novo depois de
+reiniciar: `npm run setup` (ele reaproveita token, hub e túnel).
+
+### Conectar o Claude Code
+
+Na mesma máquina, sem token (via stdio):
+
+```bash
+claude mcp add mcp-hub -- node /caminho/para/mcp-server-nodejs/src/hub.js
+```
+
+Ou via HTTP, com o seu token (o comando completo aparece no fim do setup):
+
+```bash
+claude mcp add --transport http mcp-hub https://<sua-url>/mcp --header "Authorization: Bearer <seu-GATEWAY_TOKEN>"
+```
+
+### Conectar o Muse
+
+No Muse, conecte o gateway com a URL pública que o setup imprimiu + o mesmo
+`GATEWAY_TOKEN` do seu `.env`. O token nunca vai para o repositório: ele fica
+só no seu `.env` (que está no `.gitignore`).
+
+### Endereço fixo ou temporário
+
+- **Com login na Cloudflare** (`cloudflared tunnel login` uma vez): o setup usa
+  o túnel nomeado `muse-gateway` — o endereço é fixo e não muda a cada restart.
+  Se a URL fixa não responder de fora, associe um domínio seu na Cloudflare:
+  ```bash
+  cloudflared tunnel route dns muse-gateway <seu-dominio>
+  # Ex.: cloudflared tunnel route dns muse-gateway mcp.seudominio.com
+  ```
+  Depois rode: `npm run setup` (ou `PUBLIC_HOSTNAME=mcp.seudominio.com npm run setup`).
+
+- **Sem login**: o setup usa o túnel temporário e **avisa** que a URL muda a
+  cada reinício. Para endereço fixo depois, faça o login e rode `npm run setup`
+  de novo.
+
+- Para forçar o temporário: `npm run setup -- --quick`.
+- Para só o hub local, sem túnel: `npm run setup -- --local`.
+
+### Resiliência (padrão)
+
+- **Monitor automático:** o setup monitora hub e túnel a cada 5 segundos.
+  Se um cair, reinicia automaticamente.
+- **Health checks:** testa se o hub responde; se não, reinicia.
+- **Logs estruturados:** `logs/hub.log` e `logs/tunnel.log` para debug.
+- **Reaproveitamento:** rodar `npm run setup` de novo reaproveita processos
+  já rodando — não inicia duplicatas.
+
+### Segurança (padrão)
+
+- Mock por padrão em todos os provedores (`SHEETS_MODE=mock`, `TWITTER_MODE=mock`).
+- Escrita desligada por padrão (`ALLOW_WRITE=false`). Nada escreve sem flag explícita.
+- Nenhum segredo no repositório: `.env` com tokens fica só na sua máquina.
+
+### Problemas comuns
+
+- **Porta 3001 ocupada:** o setup reaproveita o hub que já está rodando. Para
+  matar um processo velho: `lsof -ti:3001 | xargs kill` e rode `npm run setup` de novo.
+- **Hub ou túnel cai:** o setup reinicia automaticamente (monitor a cada 5s).
+  Deixe o terminal do setup aberto e o Mac acordado.
+- **401 ao conectar:** confira se o `GATEWAY_TOKEN` do comando é o mesmo do
+  `.env` (o setup gera um novo só quando o `.env` não tem nenhum).
+- **URL pública não responde:** o agente do túnel pode estar offline (processo parado,
+  Mac dormindo, rede caída). Verifique `logs/tunnel.log`.
+
+---
+
 ## License
 
 No repository license has been confirmed. Public visibility does not imply permission to redistribute.
