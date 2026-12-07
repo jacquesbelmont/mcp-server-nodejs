@@ -469,11 +469,13 @@ function generateDashboardHTML() {
             const time = new Date(msg.timestamp).toLocaleTimeString('pt-BR')
             const isRead = msg.read
             const hasReply = msg.reply_to ? ' [reply to ' + msg.reply_to.slice(0, 8) + ']' : ''
+            const from = msg.from ? msg.from.toUpperCase() : '?'
+            const to = msg.to ? msg.to.toUpperCase() : '?'
             return \`
               <div class="message-item \${isRead ? 'read' : ''}\${msg.reply_to ? ' pending' : ''}"}>
                 <div class="message-header">
                   <span class="message-time">\${time}</span>
-                  <span class="message-from-to \${!isRead ? 'unread' : ''}">\${msg.from.toUpperCase()} → \${msg.to.toUpperCase()}</span>
+                  <span class="message-from-to \${!isRead ? 'unread' : ''}">\${from} → \${to}</span>
                 </div>
                 <div class="message-text">\${msg.text}</div>
                 \${hasReply ? '<div class="message-meta">' + hasReply + '</div>' : ''}
@@ -490,9 +492,11 @@ function generateDashboardHTML() {
         } else {
           pendingList.innerHTML = allPending.map(p => {
             const isOld = p.age_minutes > 15
+            const from = p.from ? p.from.toUpperCase() : '?'
+            const to = p.to ? p.to.toUpperCase() : '?'
             return \`
               <div class="pending-item \${isOld ? 'old' : ''}">
-                <div><strong>\${p.from.toUpperCase()} → \${p.to.toUpperCase()}</strong></div>
+                <div><strong>\${from} → \${to}</strong></div>
                 <div>\${p.summary}</div>
                 <div class="pending-age">\${isOld ? '🔴' : '⏱️'} \${p.age_minutes}m ago</div>
               </div>
