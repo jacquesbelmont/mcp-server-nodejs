@@ -1,24 +1,44 @@
+# Dependencies
 node_modules/
-.env
-credentials*.json
-service-account*.json
+package-lock.json
+yarn.lock
 
-# Local credentials and configuration
+# Environment & Secrets (NEVER commit)
 .env
 .env.*
 !.env.example
-credentials*.json
-service-account*.json
-*application_default_credentials*.json
 *.pem
 *.key
 *.p12
 *.pfx
+credentials*.json
+service-account*.json
+*application_default_credentials*.json
 secrets/
 .config/gcloud/
 
-# Gateway messages and temporary files
+# Runtime data
 data/messages.json
+data/messages.json.tmp
 *.bak
-*.log
+*.tmp
+
+# OS & IDE
 .DS_Store
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Build & dist
+dist/
+build/
+
+# Local testing
+.test-cache/
+coverage/
